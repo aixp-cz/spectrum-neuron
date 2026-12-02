@@ -99,7 +99,7 @@ const glyphIndex = ch => {
   if (i < 0) throw new Error('Chybí glyph: ' + ch);
   return i;
 };
-const fontBytes = GLYPHS.flatMap(ch => FONT[ch].map(row => parseInt(row + '000', 2)));
+const fontBytes = GLYPHS.flatMap(ch => [...FONT[ch].map(row => parseInt(row + '000', 2)), 0]);
 const textDefs = [];
 function textCall(text, row, col) {
   const label = `text_${textDefs.length}`;
@@ -488,10 +488,10 @@ attr_col:
   LD C, 10
   CALL draw_digit
   LD A, (${v.label})
-  LD C, 12
+  LD C, 14
   CALL draw_digit
 ${textCall('PRED.', 8, 9)}
-${textCall('SKUT.', 8, 12)}
+${textCall('SKUT.', 8, 14)}
 ${textCall('VLEVO: TEST 8x8', 10, 0)}
 ${textCall('NEURONKA NA ZX SPECTRU', 12, 0)}
 ${textCall('MODEL: ' + cfg.label, 14, 0)}
@@ -530,7 +530,7 @@ draw_text:
 text_loop:
   LD DE, (${v.text_ptr})
   LD A, (DE)
-  OR A
+  CP 255
   RET Z
   INC DE
   LD (${v.text_ptr}), DE
@@ -556,7 +556,7 @@ text_row:
 
 font_data:
 ${fontBytes.map(b => '  DB ' + b).join('\n')}
-${textDefs.map(t => `${t.label}:\n  DB ${Array.from(t.text).map(glyphIndex).join(',')},0`).join('\n')}
+${textDefs.map(t => `${t.label}:\n  DB ${Array.from(t.text).map(glyphIndex).join(',')},255`).join('\n')}
 `;
 
 fs.writeFileSync(`${cfg.prefix}.asm`, asm);

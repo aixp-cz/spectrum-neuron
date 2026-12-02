@@ -31,7 +31,7 @@ Inference je bitově definovaná: `acc1 = B1 + Σ W1·x`, `a1 = min(127, max(0,a
 | Průměr T-stavů na inferenci | 981 972 | 380 054 | 280 813 |
 | **Čas na inferenci @ 3,5 MHz** | **280,56 ms** | **108,59 ms** | **80,23 ms** |
 | Zrychlení proti int8 | 1,00× | **2,58×** | **3,50×** |
-| Velikost kódu s vysvětlivkami | 1333 B | 1301 B | 1290 B |
+| Velikost kódu s vysvětlivkami | 1374 B | 1342 B | 1335 B |
 | nn.bin / nn.tap | 25 250 / 25 323 B | 25 250 / 25 323 B | 25 250 / 25 323 B |
 
 Druhá hodina přinesla dvě věci: 16bitový akumulátor a třetí bod kvantizační křivky. Zúžení akumulátoru z 24 na 16 bitů ušetřilo 5,4 % T-stavů u int8 a 4,7 % u ternární varianty. Všechny tři programy teď na Spectrum obrazovce samy vysvětlí, co ukazují: poslední testovací číslici, predikci, skutečnost, model, přesnost a čas. Font 5×7 je vlastní bitmapa v `.tap`, ne ROM.
@@ -55,6 +55,7 @@ Pro kontext: stejná integer inference v JS na současném CPU trvá ~1,68 µs. 
 - **Naivní post-training ternarizace** (mean scale) srazila přesnost z 96,9 % na 67,6 %. Quantization-aware training se straight-through estimátorem v numpy ji zvedl na 85,1 %, ale model se přetrénovával. Teprve poctivý early stopping na validační sadě a výběr ze tří seedů podle validace dal 91,1 % na testu (test se měřil jednou na konci).
 - **2bitová varianta není automaticky lepší:** afinní 2bit QAT dosáhla na exportovaném modelu 88,89 %, tedy míň než ternární. Trénink přitom hlásí 89,33 %; rozdíl dvou obrázků ze 450 jsme nedohledali a pro Z80 používáme referenci přepočtenou přímo z exportu.
 - **Podmíněný návrat z podprogramu** v první 2bitové rutině se v jednom emulátoru zasekl, zatímco v druhém fungoval. Přepsali jsme ho na jednoduchou smyčku s DJNZ a obě jádra pak dávají stejný výsledek. Příčinu jsme dál nezkoumali.
+- **Vysvětlivky v `.tap`** byly po prvním nasazení nečitelné: font měl v datech 7 bajtů na znak místo 8 a znak „0“ s indexem 0 ukončoval řetězec. Po opravě jsme text ověřili dekódováním obrazovky zpět na znaky.
 - **Headless plný emulátor** nejdřív vypadal jako slepá ulička: registry se nastavovaly přímým zápisem `.PC`/`.SP`, který nic nedělá. Řešením bylo `setPC()`/`set16()` a ruční `runFrame()` místo `start()` s requestAnimationFrame.
 - **Nahrávání z kazety** nejdřív selhalo na simulaci klávesnice — druhé uvozovky se nechytly a příkaz zůstal `LOAD "`. Pomohlo explicitní časování SYMBOL SHIFT + P.
 

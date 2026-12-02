@@ -299,20 +299,17 @@ mul_noadd:
   RET
 
 small_mul:
+  LD HL, 0
   LD A, (41048)
+  LD C, A
+small_mul_loop:
+  LD A, L
+  ADD A, C
   LD L, A
-  LD H, 0
-  DEC B
-  RET Z
-  ADD HL, HL
-  DEC B
-  RET Z
-  LD A, (41048)
-  ADD A, L
-  LD L, A
-  LD A, 0
-  ADC A, H
+  LD A, H
+  ADC A, 0
   LD H, A
+  DJNZ small_mul_loop
   RET
 
 add_acc:
@@ -396,13 +393,13 @@ attr_col:
   LD C, 10
   CALL draw_digit
   LD A, (41056)
-  LD C, 12
+  LD C, 14
   CALL draw_digit
   LD DE, text_0
   LD HL, 18441
   CALL draw_text
   LD DE, text_1
-  LD HL, 18444
+  LD HL, 18446
   CALL draw_text
   LD DE, text_2
   LD HL, 18496
@@ -456,7 +453,7 @@ draw_text:
 text_loop:
   LD DE, (41065)
   LD A, (DE)
-  OR A
+  CP 255
   RET Z
   INC DE
   LD (41065), DE
@@ -488,6 +485,7 @@ font_data:
   DB 200
   DB 136
   DB 112
+  DB 0
   DB 32
   DB 96
   DB 32
@@ -495,6 +493,7 @@ font_data:
   DB 32
   DB 32
   DB 112
+  DB 0
   DB 112
   DB 136
   DB 8
@@ -502,6 +501,7 @@ font_data:
   DB 32
   DB 64
   DB 248
+  DB 0
   DB 240
   DB 8
   DB 8
@@ -509,6 +509,7 @@ font_data:
   DB 8
   DB 8
   DB 240
+  DB 0
   DB 16
   DB 48
   DB 80
@@ -516,6 +517,7 @@ font_data:
   DB 248
   DB 16
   DB 16
+  DB 0
   DB 248
   DB 128
   DB 128
@@ -523,6 +525,7 @@ font_data:
   DB 8
   DB 8
   DB 240
+  DB 0
   DB 112
   DB 128
   DB 128
@@ -530,6 +533,7 @@ font_data:
   DB 136
   DB 136
   DB 112
+  DB 0
   DB 248
   DB 8
   DB 16
@@ -537,6 +541,7 @@ font_data:
   DB 64
   DB 64
   DB 64
+  DB 0
   DB 112
   DB 136
   DB 136
@@ -544,6 +549,7 @@ font_data:
   DB 136
   DB 136
   DB 112
+  DB 0
   DB 112
   DB 136
   DB 136
@@ -551,6 +557,7 @@ font_data:
   DB 8
   DB 8
   DB 112
+  DB 0
   DB 112
   DB 136
   DB 136
@@ -558,6 +565,7 @@ font_data:
   DB 136
   DB 136
   DB 136
+  DB 0
   DB 240
   DB 136
   DB 136
@@ -565,6 +573,7 @@ font_data:
   DB 136
   DB 136
   DB 240
+  DB 0
   DB 112
   DB 136
   DB 128
@@ -572,6 +581,7 @@ font_data:
   DB 128
   DB 136
   DB 112
+  DB 0
   DB 240
   DB 136
   DB 136
@@ -579,6 +589,7 @@ font_data:
   DB 136
   DB 136
   DB 240
+  DB 0
   DB 248
   DB 128
   DB 128
@@ -586,6 +597,7 @@ font_data:
   DB 128
   DB 128
   DB 248
+  DB 0
   DB 248
   DB 128
   DB 128
@@ -593,6 +605,7 @@ font_data:
   DB 128
   DB 128
   DB 128
+  DB 0
   DB 112
   DB 136
   DB 128
@@ -600,6 +613,7 @@ font_data:
   DB 136
   DB 136
   DB 112
+  DB 0
   DB 136
   DB 136
   DB 136
@@ -607,6 +621,7 @@ font_data:
   DB 136
   DB 136
   DB 136
+  DB 0
   DB 248
   DB 32
   DB 32
@@ -614,6 +629,7 @@ font_data:
   DB 32
   DB 32
   DB 248
+  DB 0
   DB 56
   DB 16
   DB 16
@@ -621,6 +637,7 @@ font_data:
   DB 16
   DB 144
   DB 96
+  DB 0
   DB 136
   DB 144
   DB 160
@@ -628,6 +645,7 @@ font_data:
   DB 160
   DB 144
   DB 136
+  DB 0
   DB 128
   DB 128
   DB 128
@@ -635,6 +653,7 @@ font_data:
   DB 128
   DB 128
   DB 248
+  DB 0
   DB 136
   DB 216
   DB 168
@@ -642,6 +661,7 @@ font_data:
   DB 136
   DB 136
   DB 136
+  DB 0
   DB 136
   DB 200
   DB 168
@@ -649,6 +669,7 @@ font_data:
   DB 136
   DB 136
   DB 136
+  DB 0
   DB 112
   DB 136
   DB 136
@@ -656,6 +677,7 @@ font_data:
   DB 136
   DB 136
   DB 112
+  DB 0
   DB 240
   DB 136
   DB 136
@@ -663,6 +685,7 @@ font_data:
   DB 128
   DB 128
   DB 128
+  DB 0
   DB 112
   DB 136
   DB 136
@@ -670,6 +693,7 @@ font_data:
   DB 168
   DB 144
   DB 104
+  DB 0
   DB 240
   DB 136
   DB 136
@@ -677,6 +701,7 @@ font_data:
   DB 160
   DB 144
   DB 136
+  DB 0
   DB 120
   DB 128
   DB 128
@@ -684,6 +709,7 @@ font_data:
   DB 8
   DB 8
   DB 240
+  DB 0
   DB 248
   DB 32
   DB 32
@@ -691,6 +717,7 @@ font_data:
   DB 32
   DB 32
   DB 32
+  DB 0
   DB 136
   DB 136
   DB 136
@@ -698,6 +725,7 @@ font_data:
   DB 136
   DB 136
   DB 112
+  DB 0
   DB 136
   DB 136
   DB 136
@@ -705,6 +733,7 @@ font_data:
   DB 136
   DB 80
   DB 32
+  DB 0
   DB 136
   DB 136
   DB 136
@@ -712,6 +741,7 @@ font_data:
   DB 168
   DB 168
   DB 80
+  DB 0
   DB 136
   DB 136
   DB 80
@@ -719,6 +749,7 @@ font_data:
   DB 80
   DB 136
   DB 136
+  DB 0
   DB 136
   DB 136
   DB 80
@@ -726,6 +757,7 @@ font_data:
   DB 32
   DB 32
   DB 32
+  DB 0
   DB 248
   DB 8
   DB 16
@@ -741,19 +773,23 @@ font_data:
   DB 0
   DB 0
   DB 0
-  DB 32
-  DB 32
-  DB 0
-  DB 32
-  DB 32
-  DB 0
-  DB 0
-  DB 0
-  DB 0
   DB 0
   DB 0
   DB 32
   DB 32
+  DB 0
+  DB 32
+  DB 32
+  DB 0
+  DB 0
+  DB 0
+  DB 0
+  DB 0
+  DB 0
+  DB 0
+  DB 32
+  DB 32
+  DB 0
   DB 8
   DB 16
   DB 16
@@ -764,10 +800,12 @@ font_data:
   DB 0
   DB 0
   DB 0
+  DB 0
   DB 248
   DB 0
   DB 0
   DB 0
+  DB 0
   DB 16
   DB 32
   DB 64
@@ -775,6 +813,7 @@ font_data:
   DB 64
   DB 32
   DB 16
+  DB 0
   DB 64
   DB 32
   DB 16
@@ -782,6 +821,7 @@ font_data:
   DB 16
   DB 32
   DB 64
+  DB 0
   DB 200
   DB 208
   DB 16
@@ -789,21 +829,22 @@ font_data:
   DB 64
   DB 88
   DB 152
+  DB 0
 text_0:
-  DB 25,27,14,13,38,0
+  DB 25,27,14,13,38,255
 text_1:
-  DB 28,20,30,29,38,0
+  DB 28,20,30,29,38,255
 text_2:
-  DB 31,21,14,31,24,37,36,29,14,28,29,36,8,33,8,0
+  DB 31,21,14,31,24,37,36,29,14,28,29,36,8,33,8,255
 text_3:
-  DB 23,14,30,27,24,23,20,10,36,23,10,36,35,33,36,28,25,14,12,29,27,30,0
+  DB 23,14,30,27,24,23,20,10,36,23,10,36,35,33,36,28,25,14,12,29,27,30,255
 text_4:
-  DB 22,24,13,14,21,37,36,18,23,29,8,36,1,6,11,18,29,0
+  DB 22,24,13,14,21,37,36,18,23,29,8,36,1,6,11,18,29,255
 text_5:
-  DB 25,27,14,28,23,24,28,29,37,36,1,7,5,39,1,8,0,0
+  DB 25,27,14,28,23,24,28,29,37,36,1,7,5,39,1,8,0,255
 text_6:
-  DB 12,10,28,37,36,2,8,0,36,22,28,0
+  DB 12,10,28,37,36,2,8,0,36,22,28,255
 text_7:
-  DB 10,18,33,25,38,12,35,39,28,25,14,12,29,27,30,22,40,23,14,30,27,24,23,0
+  DB 10,18,33,25,38,12,35,39,28,25,14,12,29,27,30,22,40,23,14,30,27,24,23,255
 text_8:
-  DB 17,24,29,24,31,24,0
+  DB 17,24,29,24,31,24,255

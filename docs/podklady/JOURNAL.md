@@ -70,6 +70,10 @@ Uživatel dal další hodinu a požádal o vysvětlivky v .tap. Přidal jsem do 
 
 **Drobnosti:** 2bitová rutina small_mul s podmíněným RET se v zx-generation zasekávala; po přepsání na smyčku DJNZ běží v obou emulátorech. Všechny tři rychlé TAPy prošly nahráním přes originální ROM a mají vysvětlivky.
 
+**Oprava vysvětlivek a kreslení v HTML:** uživatel správně upozornil, že text na obrazovce nedává smysl. Příčiny byly dvě: font měl v datech 7 bajtů na glyph místo 8 (posouvalo to všechny následující znaky) a glyph „0“ měl index 0, který rutina brala jako terminátor. Po opravě na 8 bajtů a terminátor 255 dekódujeme obrazovku zpět na text: `PRED.SKUT.`, `VLEVO: TEST 8X8`, `NEURONKA NA ZX SPECTRU`, `PRESNOST: 175/180`, `CAS: 280 MS`, `AIXP.CZ/SPECTRUM-NEURON`, `HOTOVO`.
+
+Do HTML dema jsem přidal mřížku 8×8 pro kreslení myší/prstem s živým rozpoznáváním při každém tahu (včetně interpolace tahu a tlačítka Vymazat). Smoke test ověřil, že pointerdown/move spustí inferenci a clear ji resetuje.
+
 ## Popularizace na vyžádání (18:50)
 
 Uživatel dodatečně zavolal `/popularizuj`. Vznikla `docs/index.html`: samostatná stránka s živou ukázkou (obě sítě se v prohlížeči skutečně přepočítají nad 180 číslicemi), výsledky, vysvětlujícími boxy, povinnou sekcí „Co nevíme“ a podklady v `docs/podklady/`.

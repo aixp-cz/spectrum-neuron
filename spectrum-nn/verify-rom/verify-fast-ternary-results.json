@@ -1,7 +1,7 @@
 {
   "marker": "NN",
   "frames": 1000,
-  "elapsedMs": 387,
+  "elapsedMs": 335,
   "correct": 163,
   "processed": 180,
   "accuracy": 0.9055555555555556,

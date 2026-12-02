@@ -58,7 +58,10 @@ h2{font:700 clamp(22px,3.4vw,32px)/1.2 ui-monospace,"Cascadia Mono",Consolas,mon
 h3{font:700 18px/1.3 ui-monospace,"Cascadia Mono",Consolas,monospace;margin:0 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow)}
 .demo{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
-@media (max-width:760px){.demo{grid-template-columns:1fr}.lead{font-size:18px}}
+.draw-card{margin-top:18px}
+.draw-wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start}
+#draw{width:192px;height:192px;touch-action:none;cursor:crosshair;background:var(--code)}
+@media (max-width:760px){.demo{grid-template-columns:1fr}.draw-wrap{grid-template-columns:1fr}.lead{font-size:18px}}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:var(--code);border:1px solid var(--line);border-radius:10px;max-width:100%}
 #grid{width:100%;cursor:pointer;touch-action:manipulation}
 #preview{width:160px;height:160px;display:block;margin:0 auto 12px}
@@ -141,6 +144,24 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
       <p class="small" id="verdict"></p>
     </div>
   </div>
+  <div class="card draw-card">
+    <h3>Nakreslete vlastní číslici</h3>
+    <p>Táhněte myší nebo prstem po mřížce 8×8. Všechny tři sítě ji rozpoznávají při každém tahu — uvidíte, jak se predikce mění s každým přidaným pixelem.</p>
+    <div class="draw-wrap">
+      <canvas id="draw" width="192" height="192" role="img" aria-label="Mřížka 8×8 pro kreslení číslice myší nebo prstem"></canvas>
+      <div>
+        <div class="pred">
+          <span>int8</span><span class="num" id="draw-int8">–</span>
+          <span>ternární</span><span class="num" id="draw-ternary">–</span>
+          <span>2bit</span><span class="num" id="draw-twobit">–</span>
+        </div>
+        <p class="small" id="draw-hint">Plátno je prázdné. Nakreslete číslici 0–9.</p>
+        <div class="controls" style="justify-content:flex-start">
+          <button id="clear-draw" type="button">Vymazat</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <p class="small">Ukázka počítá v JavaScriptu stejnou síť, ne emulátor Z80. Skutečný strojový kód pro Spectrum je ke stažení níže v <code>.tap</code>.</p>
 </div></section>
 
@@ -156,7 +177,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
       <tr><td>T-stavů na inferenci</td><td class="num">981 972</td><td class="num">380 054</td><td class="num">280 813</td></tr>
       <tr><td>Čas na inferenci @ 3,5 MHz</td><td class="num">280,56 ms</td><td class="num">108,59 ms</td><td class="num">80,23 ms</td></tr>
       <tr><td>Zrychlení proti int8</td><td class="num">1,00×</td><td class="num">2,58×</td><td class="num">3,50×</td></tr>
-      <tr><td>Velikost kódu s vysvětlivkami</td><td class="num">1333 B</td><td class="num">1301 B</td><td class="num">1290 B</td></tr>
+      <tr><td>Velikost kódu s vysvětlivkami</td><td class="num">1374 B</td><td class="num">1342 B</td><td class="num">1335 B</td></tr>
     </tbody>
   </table>
   <p class="small">T-stav je jeden hodinový cyklus procesoru. Čas je dopočtený z přesného počtu cyklů v emulátoru, ne měřený stopkami. Na dnešním CPU trvá stejná celočíselná inference v JavaScriptu asi 1,68 µs. Všechny tři programy používají 16bitový akumulátor; starší 24bitové výsledky jsou v podkladech.</p>
@@ -336,8 +357,98 @@ ${core}
   document.getElementById('prev').addEventListener('click', function(){ select(selected-1); });
   document.getElementById('next').addEventListener('click', function(){ select(selected+1); });
   document.getElementById('random').addEventListener('click', function(){ select(Math.floor(Math.random()*modelA.images.length)); });
-  if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){ drawGrid(); drawPreview(); });
+
+  // Kreslení vlastní číslice myší/prstem, živá inference při každém tahu.
+  var drawCanvas = document.getElementById('draw');
+  var dctx = drawCanvas.getContext('2d');
+  var DCELL = 24;
+  var cells = new Array(64);
+  for(var ci=0; ci<64; ci++) cells[ci] = 0;
+  var drawing = false, lastCell = null;
+  function drawBoard(){
+    dctx.fillStyle = css('--code') || '#eee';
+    dctx.fillRect(0,0,192,192);
+    var ink = css('--ink') || '#000';
+    for(var n=0;n<64;n++){
+      if(cells[n] >= 8){
+        dctx.fillStyle = ink;
+        dctx.fillRect((n % 8) * DCELL, Math.floor(n / 8) * DCELL, DCELL, DCELL);
+      }
+    }
+    dctx.strokeStyle = css('--line') || '#ccc';
+    dctx.lineWidth = 1;
+    dctx.beginPath();
+    for(var g=0; g<=8; g++){
+      dctx.moveTo(g*DCELL + 0.5, 0); dctx.lineTo(g*DCELL + 0.5, 192);
+      dctx.moveTo(0, g*DCELL + 0.5); dctx.lineTo(192, g*DCELL + 0.5);
+    }
+    dctx.stroke();
+  }
+  function drawPredict(){
+    var any = false;
+    for(var n=0;n<64;n++) if(cells[n]) { any = true; break; }
+    var ids = ['draw-int8','draw-ternary','draw-twobit'];
+    if(!any){
+      for(var k=0;k<ids.length;k++){ var el = document.getElementById(ids[k]); el.textContent = '–'; el.className = 'num'; }
+      document.getElementById('draw-hint').textContent = 'Plátno je prázdné. Nakreslete číslici 0–9.';
+      return;
+    }
+    var pa = NNCore.predict(modelA, cells).pred;
+    var pb = NNCore.predict(modelB, cells).pred;
+    var pc = NNCore.predict(modelC, cells).pred;
+    document.getElementById('draw-int8').textContent = pa;
+    document.getElementById('draw-ternary').textContent = pb;
+    document.getElementById('draw-twobit').textContent = pc;
+    document.getElementById('draw-hint').textContent = 'Model vidí 8×8 pixelů. Přidejte tah nebo plátno vymažte.';
+  }
+  function paintCell(cx, cy){
+    if(cx < 0 || cx > 7 || cy < 0 || cy > 7) return;
+    cells[cy*8 + cx] = 16;
+  }
+  function cellFromEvent(ev){
+    var r = drawCanvas.getBoundingClientRect();
+    var x = (ev.clientX - r.left) * drawCanvas.width / r.width;
+    var y = (ev.clientY - r.top) * drawCanvas.height / r.height;
+    return { cx: Math.floor(x / DCELL), cy: Math.floor(y / DCELL) };
+  }
+  function paintTo(cx, cy){
+    if(lastCell){
+      var dx = cx - lastCell.cx, dy = cy - lastCell.cy;
+      var steps = Math.max(Math.abs(dx), Math.abs(dy));
+      if(steps === 0) {
+        paintCell(cx, cy);
+      } else {
+        for(var s=0; s<=steps; s++) paintCell(Math.round(lastCell.cx + dx*s/steps), Math.round(lastCell.cy + dy*s/steps));
+      }
+    } else paintCell(cx, cy);
+    lastCell = { cx: cx, cy: cy };
+    drawBoard();
+    drawPredict();
+  }
+  drawCanvas.addEventListener('pointerdown', function(ev){
+    ev.preventDefault();
+    drawing = true; lastCell = null;
+    try { drawCanvas.setPointerCapture(ev.pointerId); } catch(e) {}
+    var c = cellFromEvent(ev); paintTo(c.cx, c.cy);
+  });
+  drawCanvas.addEventListener('pointermove', function(ev){
+    if(!drawing) return;
+    ev.preventDefault();
+    var c = cellFromEvent(ev); paintTo(c.cx, c.cy);
+  });
+  function endDraw(){ drawing = false; lastCell = null; }
+  drawCanvas.addEventListener('pointerup', endDraw);
+  drawCanvas.addEventListener('pointercancel', endDraw);
+  drawCanvas.addEventListener('pointerleave', function(ev){ if(drawing && ev.buttons === 0) endDraw(); });
+  document.getElementById('clear-draw').addEventListener('click', function(){
+    for(var n=0;n<64;n++) cells[n] = 0;
+    drawing = false; lastCell = null;
+    drawBoard(); drawPredict();
+  });
+  if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){ drawGrid(); drawPreview(); drawBoard(); });
   select(0);
+  drawBoard();
+  drawPredict();
 })();
 </script>
 <script data-goatcounter="https://aixp.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>

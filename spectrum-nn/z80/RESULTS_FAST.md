@@ -9,7 +9,7 @@ Všechny tři varianty teď používají 16bitový akumulátor (naměřená maxi
 | Průměr T-stavů na inferenci | 981 972 | 380 054 | 280 813 |
 | Čas na inferenci @ 3,5 MHz | 280,56 ms | 108,59 ms | 80,23 ms |
 | Zrychlení proti int8 16bit | 1,00× | 2,58× | 3,50× |
-| Kód včetně vysvětlivek | 1333 B | 1301 B | 1290 B |
+| Kód včetně vysvětlivek | 1374 B | 1342 B | 1335 B |
 | nn.tap | fast-int8.tap | fast-ternary.tap | fast-twobit.tap |
 
 ## Co se změnilo proti 24bitové verzi
@@ -35,3 +35,5 @@ Po zpracování 180 obrázků program vykreslí:
 - text: model, přesnost, čas, odkaz a HOTOVO.
 
 Font 5×7 je vlastní bitmapa v programu, nikoli převzatá ROM. Text je tedy součástí `.tap` a poběží i bez Basicu a bez ROM rutin.
+
+Poznámka k opravě: první verze měla v datech 7 bajtů na znak místo 8 (text se posouval) a znak „0“ měl index 0, takže fungoval jako terminátor řetězce. Obojí je opravené; obsah obrazovky ověřujeme dekódováním glyphů zpět na text.
