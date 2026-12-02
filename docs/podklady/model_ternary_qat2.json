@@ -1,0 +1,23 @@
+{
+  "s1": 0,
+  "scale_w1": 0.15893319249153137,
+  "scale_a1": 0.15893319249153137,
+  "scale_w2": 0.35030990839004517,
+  "N_test": 180,
+  "offsets": {
+    "W1": 0,
+    "B1": 1024,
+    "W2": 1072,
+    "B2": 1232,
+    "TEST": 1262
+  },
+  "val_accuracy": 0.9333333333333333,
+  "test_accuracy": 0.9111111111111111,
+  "float_accuracy": 0.9688888888888889,
+  "max_abs_acc1": 150,
+  "max_abs_acc2": 319,
+  "sparsity_w1": 0.36328125,
+  "sparsity_w2": 0.28125,
+  "best_epoch": 230,
+  "quantization_scheme": "ternary QAT with early stopping"
+}

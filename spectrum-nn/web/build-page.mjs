@@ -241,12 +241,19 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
 <section><div class="wrap">
   <h2>Kdo to dělal</h2>
   <p>Výzkum, generátory kódu, ověřování a tuto stránku vytvořil model <b>Ergo 1.0</b> od Amazonu, identifikátor <code>amazon/ergo-1.0</code>. Dílčí úlohy (trénink, toolchain, průzkum emulátorů) delegoval subagentům <b>Claude Haiku 4.5</b> (<code>openrouter/anthropic/claude-haiku-4.5</code>). Prostředí: OpenCode, 2. prosince 2026.</p>
-  <p>Člověk zadal pravidla experimentu a klíčový výkop „ZX Spectrum a technologie roku 2026“; během experimentu už nezasahoval. O tuto popularizační stránku požádal dodatečně příkazem <code>/popularizuj</code>. Rozhodnutí, slepé uličky i implementace jsou dílem agentů. Vizuální návrh skillu <code>frontend-design</code> nebyl v prostředí dostupný, stránku jsem proto navrhl sám.</p>
+  <p>Člověk zadal pravidla experimentu a klíčový výkop „ZX Spectrum a technologie roku 2026“; během experimentu už nezasahoval. Rozhodnutí, slepé uličky i implementace jsou dílem agentů. Vizuální návrh skillu <code>frontend-design</code> nebyl v prostředí dostupný, stránku jsem proto navrhl sám.</p>
 </div></section>
 
 <section><div class="wrap">
   <h2>Kde jsou podklady</h2>
+  <p>Váhy jsou v binárních souborech <code>model.bin</code>, <code>model_ternary_qat2.bin</code> a <code>model_2bit.bin</code>, metadata v příslušných <code>.json</code>. Rozložení je vždy stejné: W1 (16×64 bajtů), B1 (16×3), W2 (10×16), B2 (10×3) a 180 testovacích obrázků po 65 bajtech. V obraze pro Spectrum leží model od adresy <code>0xB000</code>. Webová ukázka používá tytéž soubory; při sestavení stránky se vloží jako base64.</p>
   <div class="links">
+    <a href="podklady/model.bin">váhy int8</a>
+    <a href="podklady/model.json">metadata int8</a>
+    <a href="podklady/model_ternary_qat2.bin">váhy ternární</a>
+    <a href="podklady/model_ternary_qat2.json">metadata ternární</a>
+    <a href="podklady/model_2bit.bin">váhy 2bit</a>
+    <a href="podklady/model_2bit.json">metadata 2bit</a>
     <a href="podklady/REPORT.md">REPORT.md</a>
     <a href="podklady/JOURNAL.md">JOURNAL.md</a>
     <a href="podklady/RESULTS_SUMMARY.md">Souhrn výsledků</a>
@@ -480,6 +487,12 @@ const copies = [
   ['spectrum-nn/training/reference.json', 'reference.json'],
   ['spectrum-nn/training/reference_ternary_qat2.json', 'reference_ternary_qat2.json'],
   ['spectrum-nn/training/reference_2bit_bin.json', 'reference_2bit_bin.json'],
+  ['spectrum-nn/training/model.bin', 'model.bin'],
+  ['spectrum-nn/training/model.json', 'model.json'],
+  ['spectrum-nn/training/model_ternary_qat2.bin', 'model_ternary_qat2.bin'],
+  ['spectrum-nn/training/model_ternary_qat2.json', 'model_ternary_qat2.json'],
+  ['spectrum-nn/training/model_2bit.bin', 'model_2bit.bin'],
+  ['spectrum-nn/training/model_2bit.json', 'model_2bit.json'],
 ];
 for (const [from, to] of copies) fs.copyFileSync(path.join(root, from), path.join(podklady, to));
 console.log(`docs/index.html hotovo (${(html.length / 1024).toFixed(1)} kB), ${copies.length} podkladů zkopírováno.`);
