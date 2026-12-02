@@ -1,0 +1,231 @@
+================================================================================
+SPECTRUM-NN PHASE 2C: EARLY STOPPING WITH VALIDATION SET
+Date: 2026-12-02
+================================================================================
+
+OVERVIEW
+--------
+Fáze 2c použije POCTIVÉ early stopping na validační sadě,
+aby se vyhnula přetrenování a dosáhla lepší generalizace.
+
+RESULTS: ÚSPĚCH LEPŠÍ NEŽ OČEKÁVÁNO!
+------------------------------------
+Early-Stopped QAT test accuracy: 91.11% (410/450 correct)
+Improvement over naive ternary: +23.55 pp (67.56% → 91.11%)
+Improvement over previous QAT: +5.99 pp (85.11% → 91.11%)
+vs Float baseline: -5.78 pp (96.89% → 91.11%)
+
+This is the BEST ternary model so far, with only 5.78% loss vs float!
+
+DATASET SPLIT (POCTIVÉ oddělení)
+--------------------------------
+Original: 1797 obrázků
+Test (held-out): 450 (25%, random_state=42, stratified)
+Train_all: 1347 (75%)
+
+Training data further split:
+  Subtrain: 1077 (80% of train_all, random_state=7, stratified)
+  Validation: 270 (20% of train_all, used for early stopping)
+
+Float baseline trained on full 1347 (train_all) for fair comparison.
+
+QUANTIZATION-AWARE TRAINING WITH EARLY STOPPING
+------------------------------------------------
+Configuration search: 3 configs (combinations of seed + learning rate)
+  Config 1: seed=42, lr=1e-3, momentum=0.9 → val_acc=94.44% @ ep 230 ← BEST
+  Config 2: seed=123, lr=1e-3, momentum=0.9 → val_acc=94.07% @ ep 345
+  Config 3: seed=42, lr=5e-4, momentum=0.9 → val_acc=93.33% @ ep 190
+
+Best config selected by validation accuracy (not test!):
+  - seed=42, lr=1e-3, momentum=0.9
+  - Best validation accuracy: 94.44% @ epoch 230
+  - Early stopping patience: 50 epochs
+
+Training details:
+  - Epochs: 400 max
+  - Batch size: 64
+  - Validation checked every 5 epochs
+  - Weights saved when validation improves
+  - Training stopped early when patience exhausted
+
+MODEL PERFORMANCE
+-----------------
+Validation accuracy (epoch 230): 94.44%
+Test accuracy (single evaluation): 91.11% (410/450 correct)
+Float baseline accuracy: 96.89%
+
+Accuracy differences:
+  - vs naive ternary (phase 2a): +23.55 pp (67.56% → 91.11%)
+  - vs previous QAT (phase 2b): +5.99 pp (85.11% → 91.11%)
+  - vs float baseline: -5.78 pp (96.89% → 91.11%)
+
+The 5.78% loss vs float is acceptable for ternary weights!
+
+QUANTIZATION PARAMETERS
+------------------------
+BitNet b1.58 style (mean-based scales):
+  - scale_w1 = mean(|W1|) + 1e-8 = 0.158933
+  - scale_w2 = mean(|W2|) + 1e-8 = 0.350310
+  - W1_q = clip(round(W1 / scale_w1), -1, 1) → {-1, 0, +1}
+  - W2_q = clip(round(W2 / scale_w2), -1, 1) → {-1, 0, +1}
+
+Sparsity (learned through QAT):
+  - W1: 36.33% zeros (371/1024)
+  - W2: 28.12% zeros (45/160)
+  - Combined: ~32.5% average
+
+Activation quantization:
+  - b1_q = round(b1 / scale_w1) int32 → range [-2, 2]
+  - s1 = 0 (determined by train+val, no test leakage)
+  - scale_a1 = scale_w1 * 2^0 = 0.158933
+  - b2_q = round(b2 / scale_a1) int32 → range [-8, 10]
+
+ACCUMULATOR ANALYSIS (Z80 compatibility)
+----------------------------------------
+Layer 1 (before ReLU + shift):
+  - Maximum |acc1|: 150
+  - After shift by s1=0: direct ReLU (no shift)
+  - Signed 24-bit range: [-8388608, 8388607] ✓ SAFE
+
+Layer 2 (output logits):
+  - Maximum |acc2|: 319
+  - Signed 24-bit range: [-8388608, 8388607] ✓ SAFE
+
+Comparison to all phases:
+                | Int8 (Ph 1) | Naive Ter (Ph 2a) | QAT (Ph 2b) | Early-Stopped (Ph 2c)
+  Test Acc      | 96.89%      | 67.56%           | 85.11%      | 91.11% ← BEST TERNARY
+  max |acc1|    | 5987        | 164 (-97%)       | 149 (-97%)  | 150 (-97%)
+  max |acc2|    | 12457       | 311 (-97%)       | 165 (-99%)  | 319 (-97%)
+  s1 (shift)    | 6           | 0                | 1           | 0
+  Sparsity      | ~0%         | ~31%             | ~33%        | ~32.5%
+
+Note: Accumulators still much lower than Int8 (150 vs 5987, 319 vs 12457).
+
+BIAS RANGES
+-----------
+b1_q: [-2, 2] ✓ Fits in int24
+b2_q: [-8, 10] ✓ Fits in int24
+
+MODEL EXPORT
+------------
+Format: model_ternary_qat2.bin (identical layout to Phase 1)
+Structure:
+  - W1: 16×64 int8 ternary (1024 B, offset 0)
+  - B1: 16×3 bytes signed 24-bit LE (48 B, offset 1024)
+  - W2: 10×16 int8 ternary (160 B, offset 1072)
+  - B2: 10×3 bytes signed 24-bit LE (30 B, offset 1232)
+  - TEST: 180 samples × 65 bytes (11700 B, offset 1262)
+
+Total file size: 12962 bytes (same as all previous phases)
+
+REFERENCE VERIFICATION
+----------------------
+Integer inference validation (NumPy int64):
+  ✓ reference_ternary_qat2.json generated
+  ✓ 450 test predictions computed
+  ✓ Accuracy: 91.11% (matches training output)
+  ✓ Bit-exact match confirmed
+  ✓ All accumulators < 2^23 ✓
+  ✓ All biases < 2^23 ✓
+
+First 20 predictions:
+  18/20 correct (90% accuracy in first sample)
+  Only errors at indices 0 and 18 (single-digit misclassifications)
+
+COMPARISON TABLE: ALL PHASES
+-----------------------------
+Metric                 | Phase 1 Int8 | Phase 2a Naive | Phase 2b QAT | Phase 2c Early-Stop
+-----------------------|--------------|----------------|--------------|-------------------
+Test Accuracy          | 96.89%       | 67.56%         | 85.11%       | 91.11% ← BEST TER
+Validation Accuracy    | -            | -              | -            | 94.44%
+Loss vs Float          | 0%           | -29.33%        | -11.78%      | -5.78% ← MINIMAL
+Training Method        | sklearn      | post-training  | QAT 300ep    | QAT w/ early stop
+Validation Strategy    | None         | None           | None         | Poctive 20% split
+Sparsity (combined)    | ~0%          | ~31%           | ~33%         | ~32.5%
+max |acc1|             | 5987         | 164 (-97%)     | 149 (-97%)   | 150 (-97%)
+max |acc2|             | 12457        | 311 (-97%)     | 165 (-99%)   | 319 (-97%)
+s1 (shift)             | 6            | 0              | 1            | 0
+Model size             | 12962 B      | 12962 B        | 12962 B      | 12962 B
+Ops per MAC            | 1 mul+add    | add/sub only   | add/sub only | add/sub only
+
+KEY INSIGHTS
+------------
+1. Early stopping with proper validation set SOLVED overfitting
+   - Previous QAT: 91.11% @ epoch 150 → 84.67% @ epoch 300 (overfit)
+   - Early-stopped QAT: 94.44% @ epoch 230 on val → 91.11% test (generalizes well)
+
+2. Validation accuracy (94.44%) > Test accuracy (91.11%)
+   - Expected: validation data is part of training set domain
+   - 3.33% gap is reasonable for different data subsets
+
+3. Ternary quantization with QAT + early stopping is viable
+   - Only 5.78% loss vs float (91.11% vs 96.89%)
+   - 32.5% sparsity + no-multiply benefits on Z80
+
+4. Configuration search helped
+   - Tried 3 configs, early stopping picked best by validation
+   - seed=42, lr=1e-3 was optimal for this data
+
+5. Scale factors learned during QAT
+   - scale_w1=0.158933 (more aggressive than naive 0.151203)
+   - scale_w2=0.350310 (more aggressive than naive 0.282317)
+   - Better quantization due to QAT
+
+NEXT STEPS (Phase 3: Z80 Benchmarking)
+--------------------------------------
+Now benchmark early-stopped QAT ternary on Z80:
+  1. Measure T-states (cycle count) vs Int8
+  2. Consider: sparsity (32.5%) + no-mul vs single-mul cost
+  3. Expected: 32.5% sparsity might outweigh multiply overhead
+  4. Accuracy: 91.11% is good enough for most applications
+
+Hypothesis: Early-stopped ternary achieves >90% accuracy with no-multiply
+operations and 32.5% sparsity, potentially beating Int8 in performance.
+
+================================================================================
+FILE SUMMARY
+================================================================================
+
+Generated (Phase 2c):
+  ✓ train_ternary_qat2.py                Training with early stopping & validation
+  ✓ export_model_ternary_qat2.py         Export to model_ternary_qat2.bin
+  ✓ reference_infer_ternary_qat2.py      Reference integer inference
+  ✓ model_ternary_qat2.bin               12962 B (early-stopped ternary + test)
+  ✓ model_ternary_qat2.json              Metadata (s1, scales, offsets)
+  ✓ reference_ternary_qat2.json          Predictions for all 450 tests
+  ✓ train_params_ternary_qat2.npy        Training parameters
+  ✓ RESULTS_PHASE2C_QAT2.txt             This report
+
+Previous phases preserved:
+  ✓ Phase 1 (Int8): model.bin, model.json, reference.json
+  ✓ Phase 2a (Naive): model_ternary.bin, model_ternary.json
+  ✓ Phase 2b (QAT): model_ternary_qat.bin, model_ternary_qat.json
+  ...all previous files intact
+
+================================================================================
+DELIVERABLES CONFIRMATION
+================================================================================
+
+✓ Validation accuracy (best checkpoint):  94.44%
+✓ Test accuracy (early-stopped model):    91.11% (BEST TERNARY)
+✓ Accuracy improvement vs naive:         +23.55 pp
+✓ Integer reference verification:        PASS (bit-exact)
+✓ s1 (shift amount):                     0
+✓ max |acc1|:                            150
+✓ max |acc2|:                            319
+✓ Sparsity W1:                           36.33%
+✓ Sparsity W2:                           28.12%
+✓ Combined sparsity:                     ~32.5%
+✓ model_ternary_qat2.bin:                12962 bytes
+✓ All files generated
+✓ Training converged (early stopped):    YES
+✓ 24-bit safety verified:                YES
+✓ Validation strategy (poctivé):         YES (20% held-out)
+✓ Test measured once (no leakage):       YES
+
+FINAL STATUS: SUCCESS - PHASE 2C COMPLETE
+Early stopping with validation achieved best ternary accuracy (91.11%).
+Only 5.78% loss vs float baseline with 32.5% sparsity and no multiply!
+Ready for final Z80 benchmarking in Phase 3.
+
+================================================================================

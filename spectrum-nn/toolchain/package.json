@@ -1,0 +1,16 @@
+{
+  "name": "toolchain",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node test-runner.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@specy/z80": "^1.2.2"
+  }
+}

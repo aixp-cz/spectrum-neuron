@@ -1,0 +1,21 @@
+{
+  "s1": 0,
+  "scale_w1": 0.15120256886366143,
+  "scale_a1": 0.15120256886366143,
+  "scale_w2": 0.28231711329545917,
+  "N_test": 180,
+  "offsets": {
+    "W1": 0,
+    "B1": 1024,
+    "W2": 1072,
+    "B2": 1232,
+    "TEST": 1262
+  },
+  "test_accuracy": 0.6755555555555556,
+  "float_accuracy": 0.9688888888888889,
+  "max_abs_acc1": 164,
+  "max_abs_acc2": 311,
+  "sparsity_w1": 0.3369140625,
+  "sparsity_w2": 0.25,
+  "quantization_scheme": "ternary (BitNet b1.58 styl)"
+}

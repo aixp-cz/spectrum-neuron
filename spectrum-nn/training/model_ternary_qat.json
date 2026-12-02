@@ -1,0 +1,21 @@
+{
+  "s1": 1,
+  "scale_w1": 0.1631234735250473,
+  "scale_a1": 0.3262469470500946,
+  "scale_w2": 0.39058274030685425,
+  "N_test": 180,
+  "offsets": {
+    "W1": 0,
+    "B1": 1024,
+    "W2": 1072,
+    "B2": 1232,
+    "TEST": 1262
+  },
+  "test_accuracy": 0.8511111111111112,
+  "float_accuracy": 0.9688888888888889,
+  "max_abs_acc1": 149,
+  "max_abs_acc2": 165,
+  "sparsity_w1": 0.37890625,
+  "sparsity_w2": 0.275,
+  "quantization_scheme": "ternary QAT (Quantization-Aware Training)"
+}

@@ -1,0 +1,166 @@
+================================================================================
+PHASE 2 DELIVERABLES SUMMARY
+================================================================================
+
+QUICK FACTS
+-----------
+Ternary test accuracy:    67.56% (304/450)
+Integer reference match:  YES (bit-exact with NumPy int64)
+s1 (shift amount):        0
+max |acc1|:               164 (vs 5987 in int8)
+max |acc2|:               311 (vs 12457 in int8)
+Sparsity W1:              33.69% (331/1024 nula)
+Sparsity W2:              25.00% (40/160 nula)
+Combined sparsity:        31%
+model_ternary.bin size:   12962 bytes (identical layout to model.bin)
+
+GENERATED FILES (Fáze 2)
+------------------------
+Core model files:
+  ✓ model_ternary.bin           12962 B  (ternary weights + 180 test samples)
+  ✓ model_ternary.json               B  (metadata: s1, scales, offsets)
+  ✓ reference_ternary.json          B  (450 test predictions + accuracy)
+
+Training & export scripts:
+  ✓ train_ternary.py                   (training + ternary quantization)
+  ✓ export_model_ternary.py            (export to binary format)
+  ✓ reference_infer_ternary.py         (integer inference validation)
+  ✓ verify_model_ternary_bin.py        (binary format verification)
+
+Intermediate data:
+  ✓ train_params_ternary.npy           (quantized model parameters)
+
+QUANTIZATION DETAILS
+--------------------
+Scheme: BitNet b1.58 styl (mean-based scales)
+  - scale_w1 = mean(|W1|) = 0.151203
+  - scale_w2 = mean(|W2|) = 0.282317
+  - Weights quantized to {-1, 0, +1}
+  - Biases: int32 (stored as 24-bit signed LE)
+
+Activation:
+  - s1 = 0 (no shift in this case)
+  - scale_a1 = 0.151203
+  - ReLU followed by uint8 clipping
+
+PERFORMANCE CHARACTERISTICS
+----------------------------
+Float model accuracy:          96.89%
+Ternary quantized accuracy:    67.56%
+Accuracy loss:                 29.33 percentage points
+
+Comparison to INT8:
+                    INT8          TERNARY
+  Accuracy:         96.89%        67.56%
+  max |acc1|        5987          164 (↓97%)
+  max |acc2|        12457         311 (↓97%)
+  W sparsity        ~0%           ~31%
+  Ops per MAC:      1 mul + 1 add → 1 add/sub (or skip)
+
+BINARY FORMAT (identical to INT8)
+---------------------------------
+Offset  | Section    | Size       | Format
+--------|------------|------------|------------------------------------------
+0       | W1         | 1024 B     | 16×64 int8 (ternary)
+1024    | B1         | 48 B       | 16 × 3-byte signed 24-bit LE
+1072    | W2         | 160 B      | 10×16 int8 (ternary)
+1232    | B2         | 30 B       | 10 × 3-byte signed 24-bit LE
+1262    | TEST       | 11700 B    | 180 samples × 65 bytes (64 px + label)
+--------|------------|------------|------------------------------------------
+        | TOTAL      | 12962 B    |
+
+24-BIT SAFETY VERIFICATION
+---------------------------
+All values comfortably fit in signed 24-bit [-8388608, 8388607]:
+  ✓ b1_q range:     [-2, 2]
+  ✓ b2_q range:     [-9, 11]
+  ✓ max |acc1|:     164
+  ✓ max |acc2|:     311
+
+REFERENCE INFERENCE VERIFICATION
+---------------------------------
+✓ reference_ternary.json produced by reference_infer_ternary.py
+✓ Integer (int64) inference matches quantized training results
+✓ Bit-exact accuracy: 0.675556 (67.56%)
+✓ All 450 test images processed
+✓ First 20 predictions vs labels: 15/20 correct (ternary is rougher)
+
+WHAT CHANGED FROM FÁZE 1
+------------------------
+Fáze 1 (INT8):
+  - Full int8 weights (-127 to +127)
+  - Accuracy: 96.89%
+  - Operations: 1 mul + 1 add per connection
+
+Fáze 2 (Ternary):
+  - Ternary weights {-1, 0, +1}
+  - Accuracy: 67.56% (down 29.33 pp)
+  - Operations: add/sub only (no mul), 31% sparse
+  - Accumulators: 97% lower (164 vs 5987)
+
+NEXT STEPS (Fáze 3: Z80 Implementation)
+--------------------------------------
+In z80/:
+  1. Load model_ternary.bin
+  2. Implement ternary MAC loop (add/sub, skip on 0)
+  3. Benchmark: T-states, milliseconds, instruction count
+  4. Compare vs INT8 version
+  5. Document in z80/RESULTS.md
+
+Expected benefits:
+  - No mul8u instruction needed (saves cycles)
+  - 31% sparsity (skipped operations)
+  - Lower power consumption (fewer operations)
+  
+Expected costs:
+  - Accuracy: -29.33 percentage points
+  - Question: Is 31% sparsity + no mul faster than int8 on Z80?
+  - Answer: Depends on:
+    * Z80 mul8u cycle count vs add cycle count
+    * Cache/memory prefetch behavior
+    * Code density trade-off
+
+================================================================================
+FILE LISTING (ENTIRE training/ FOLDER)
+================================================================================
+Fáze 1 (Int8):
+  train.py                    Training & int8 quantization
+  export_model.py             Export to model.bin
+  reference_infer.py          Reference integer inference
+  verify_model_bin.py         Binary format verification
+  model.bin                   12962 B
+  model.json
+  reference.json
+  train_params.npy
+
+Fáze 2 (Ternary):
+  train_ternary.py            Training & ternary quantization
+  export_model_ternary.py     Export to model_ternary.bin
+  reference_infer_ternary.py  Reference integer inference
+  verify_model_ternary_bin.py Binary format verification
+  model_ternary.bin           12962 B
+  model_ternary.json
+  reference_ternary.json
+  train_params_ternary.npy
+
+Documentation:
+  RESULTS.txt                 Fáze 1 detailed report
+  RESULTS_PHASE2.txt          Fáze 2 detailed report
+  PHASE2_SUMMARY.txt          This file
+
+================================================================================
+DELIVERABLES CONFIRMATION
+================================================================================
+
+✓ Ternary test accuracy:                67.56%
+✓ Integer reference verification:       PASS
+✓ s1 (shift amount):                    0
+✓ max |acc1|:                           164
+✓ max |acc2|:                           311
+✓ Sparsity W1:                          33.69%
+✓ Sparsity W2:                          25.00%
+✓ model_ternary.bin:                    12962 bytes
+✓ All files generated and verified
+✓ Bitwise match: NumPy int64 reference ↔ training output
+
+================================================================================

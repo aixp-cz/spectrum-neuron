@@ -1,0 +1,183 @@
+================================================================================
+SPECTRUM-NN PHASE 2: TERNARY QUANTIZATION (BitNet b1.58 styl)
+Date: 2026-12-02
+================================================================================
+
+OVERVIEW
+--------
+Fáze 2 testuje ternární quantizaci vah (BitNet b1.58 styl: váhy = {-1, 0, +1})
+na stejné úloze rozpoznávání číslic z fáze 1.
+
+MODEL ARCHITECTURE (stejný jako fáze 1)
+--------------------------------------
+Layer 1: 64 input pixels -> 16 hidden neurons (ternární váhy, int8 vyjádření)
+Layer 2: 16 hidden neurons -> 10 output classes (ternární váhy, int8 vyjádření)
+Training algorithm: sklearn.MLPClassifier(hidden_layer_sizes=(16,), max_iter=3000, random_state=1)
+Dataset: sklearn.datasets.load_digits (1797 obrázků)
+Train/Test split: 1347/450 (random_state=42, stratified) — STEJNÝ jako fáze 1
+
+FLOAT BASELINE (stejný model jako fáze 1)
+------------------------------------------
+Float accuracy: 0.968889 (436/450 correct)
+
+TERNARY QUANTIZATION SCHEME
+----------------------------
+Strategie vah:
+  - Vyzkoušeno: scale_w = mean(|W|) vs. scale_w = max(|W|)
+  - Zvoleno: mean(|W|) (BitNet b1.58 přístup)
+  
+Parametry:
+  - W1 scale: 0.151203 (mean(|W1|))
+  - W1_q = clip(round(W1 / 0.151203), -1, 1) → ternární {-1, 0, +1}
+  - W1 sparsity: 33.69% (331/1024 vah je nula)
+  
+  - W2 scale: 0.282317 (mean(|W2|))
+  - W2_q = clip(round(W2 / 0.282317), -1, 1) → ternární {-1, 0, +1}
+  - W2 sparsity: 25.00% (40/160 vah je nula)
+  
+Aktivace:
+  - b1_q = round(b1 / (scale_w1 * scale_x)) [scale_x = 1.0]
+  - a1 = clip(relu(acc1) >> s1, 0, 127) [ReLU + right-shift]
+  - scale_a1 = scale_w1 * 2^s1 = 0.151203 * 2^0 = 0.151203
+  
+  - b2_q = round(b2 / (scale_w2 * scale_a1))
+
+Shift amount: s1 = 0 (zvoleno ze zkusů s = -1, 0, +1; s=0 dala nejlepší accuracy)
+
+TERNARY QUANTIZED RESULTS
+--------------------------
+Quantized test accuracy: 0.675556 (304/450 correct)
+Float accuracy (reference): 0.968889
+
+Accuracy drop: 29.33% (absolutní pokles ze 96.89% na 67.56%)
+
+Důvod: Ternární váhy jsou EXTRÉMNĚ agresivní komprese pro float model.
+Přesnost se snižuje, ale sparsita vah (~ 30-40%) a absence násobení 
+mohou být kompenzací na Z80.
+
+ACCUMULATOR RANGES (Z80 compatibility)
+--------------------------------------
+Layer 1 accumulators:
+  - Maximum |acc1|: 164
+  - Signed 24-bit range: [-8388608, 8388607]
+  - Status: OK (164 << 8388608) — velmi nízko!
+
+Layer 2 accumulators:
+  - Maximum |acc2|: 311
+  - Signed 24-bit range: [-8388608, 8388607]
+  - Status: OK (311 << 8388608) — také velmi nízko!
+
+Pozorování: Ternární váhy vedou na značně nižší hodnoty akumulátorů,
+což v Z80 znamená rychlejší konvergenci a menší riziko overflow.
+
+BIAS RANGES (24-bit signed verification)
+-----------------------------------------
+b1_q: [-2, 2] - OK (fits in int24) — velmi nízké hodnoty
+b2_q: [-9, 11] - OK (fits in int24)
+
+SPARSITY & COMPRESSION
+----------------------
+W1 (ternární):
+  - Nula vah: 331/1024 = 33.69%
+  - Nenulové váhy: -1 nebo +1 (bez násobení!)
+
+W2 (ternární):
+  - Nula vah: 40/160 = 25.00%
+  - Nenulové váhy: -1 nebo +1
+
+Kombinovaná sparsita (W1 + W2): ~31%
+
+MODEL EXPORT
+------------
+Format: model_ternary.bin (little-endian binary)
+Struktura:
+  - W1: 16×64 signed int8 ternární (1024 bytes, offset 0)
+  - B1: 16×3 bytes signed 24-bit LE (48 bytes, offset 1024)
+  - W2: 10×16 signed int8 ternární (160 bytes, offset 1072)
+  - B2: 10×3 bytes signed 24-bit LE (30 bytes, offset 1232)
+  - TEST: 180 test samples x 65 bytes each (11700 bytes, offset 1262)
+
+Total file size: 12962 bytes (stejný layout jako model.bin)
+
+REFERENCE INFERENCE VERIFICATION
+---------------------------------
+Validation script: reference_infer_ternary.py
+- Performs integer inference in int64 (NumPy)
+- Loads ternary quantized model parameters
+- Processes entire test set (450 images)
+- Produces reference_ternary.json
+
+Verification results:
+  ✓ Reference accuracy: 0.675556 (matches train_ternary.py)
+  ✓ Bit-exact match: YES
+  ✓ All accumulators fit in 24-bit signed range
+  ✓ All biases fit in 24-bit signed range
+
+FILES GENERATED
+---------------
+1. train_ternary.py              - Training & ternary quantization
+2. export_model_ternary.py       - Export to model_ternary.bin
+3. reference_infer_ternary.py    - Reference integer inference
+4. verify_model_ternary_bin.py   - Binary format verification
+5. model_ternary.bin             - 12962 bytes (ternary model + test data)
+6. model_ternary.json            - Metadata and scales
+7. reference_ternary.json        - Predictions for all 450 test images
+8. train_params_ternary.npy      - Intermediate numpy arrays
+9. RESULTS_PHASE2.txt            - This file
+
+COMPARISON: INT8 vs TERNARY
+---------------------------
+Metric                       | INT8      | TERNARY   | Difference
+-----------------------      ----------- ----------- -----------
+Test Accuracy                | 96.89%    | 67.56%    | -29.33%
+Float/Reference Accuracy     | 96.89%    | 96.89%    | 0.00%
+s1 (shift amount)            | 6         | 0         | -6
+max |acc1|                   | 5987      | 164       | -97%
+max |acc2|                   | 12457     | 311       | -97%
+W1 sparsity                  | 0.00%     | 33.69%    | +33.69%
+W2 sparsity                  | 0.00%     | 25.00%    | +25.00%
+Model.bin size               | 12962 B   | 12962 B   | 0 B (same layout)
+
+PHASE 2 CONCLUSION
+------------------
+✓ Ternární quantizace je úspěšně implementována a verifikována
+✓ Všechny výpočty sedí bitově (NumPy int64 reference)
+✓ Sparsita vah: ~31% (nulových vah)
+✓ Accumulators: velmi nízké hodnoty (164 a 311 vs 5987 a 12457 u int8)
+✓ Bezpečnost: všechno se vejde do 24-bit signed, dokonce s velkou rezervou
+
+Trade-off:
+  - Přesnost: 96.89% → 67.56% (-29.33%)
+  - Benefit: Bez násobení (pouze add/sub), sparsita 31%, nižší akumulátory
+  - Výměna: Jestli se vyplatí na Z80, zjistíme v z80/ fázi (benchmark T-stayů)
+
+Z80 IMPLEMENTACE (fáze 3)
+------------------------
+Procesor: Z80 (3.5 MHz, 24-bit akumulátor)
+Inference loop:
+  1. Load váhu W_q ∈ {-1, 0, +1}
+  2. If W_q = -1: acc -= x (uint8)
+     If W_q = +1: acc += x (uint8)
+     If W_q = 0: skip (žádné operace)
+  3. Počet operací ≈ 69% instrukce (z důvodu sparsity)
+
+Odhad kódu: ~200-250 bytů MAC loop (bez násobení operace)
+Porovnání s int8: int8 potřebuje mul8u, ternární pouze add/sub.
+
+================================================================================
+PHASE 2 DELIVERABLES
+================================================================================
+
+Ternary test accuracy: 0.675556 (67.56%)
+s1 (shift): 0
+max |acc1|: 164
+max |acc2|: 311
+Sparsity W1: 33.69%
+Sparsity W2: 25.00%
+Combined sparsity: 31%
+model_ternary.bin size: 12962 bytes
+
+Bitwise verification: PASS (reference_ternary.json matches train_ternary.py)
+24-bit range check: PASS (all values comfortably fit)
+
+================================================================================
