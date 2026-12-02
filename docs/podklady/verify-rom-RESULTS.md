@@ -27,12 +27,29 @@ Ověřeno i obsahem paměti: BASIC program na 0x5CCB odpovídá `10 LOAD ""CODE:
 
 Pozn.: Při prvním pokusu se simulace klávesnice zadrhla na druhých uvozovkách (zůstalo `LOAD "`). Pomohlo explicitní časování SYMBOL SHIFT + P přes `ula.setKey`.
 
+## 3. Rychlé 16bitové varianty s vysvětlivkami
+
+`gen-fast.mjs` vygeneroval varianty s 16bitovým akumulátorem a textem přímo na obrazovce (vlastní 5×7 font). Ověření:
+
+| Model | Přímé nahrání (verify-fast.mjs) | Nahrání z kazety (verify-tape.mjs) |
+|---|---|---|
+| int8 16bit | 180/180 shody, 175 correct | TAPE LOAD OK, 175 correct, 9720 framů |
+| ternární 16bit | 180/180 shody, 163 correct | TAPE LOAD OK, 163 correct, 7880 framů |
+| 2bit 16bit | 180/180 shody, 160 correct | TAPE LOAD OK, 160 correct, 7560 framů |
+
+Screenshoty: `screen-fast-int8.png`, `screen-fast-ternary.png`, `screen-fast-twobit.png`. Text na obrazovce je čitelný a odpovídá modelu.
+
 ## Spuštění
 
 ```powershell
 npm install
 node verify-nn.mjs
 node verify-nn-ternary.mjs
+node verify-fast.mjs int8
+node verify-fast.mjs ternary
+node verify-fast.mjs twobit
 node verify-tape.mjs
-node verify-tape.mjs ../z80/nn_ternary.tap ../z80/nn_ternary.bin
+node verify-tape.mjs ../z80/fast-int8.tap ../z80/fast-int8.bin
+node verify-tape.mjs ../z80/fast-ternary.tap ../z80/fast-ternary.bin
+node verify-tape.mjs ../z80/fast-twobit.tap ../z80/fast-twobit.bin
 ```

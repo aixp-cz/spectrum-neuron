@@ -16,8 +16,10 @@ const b64 = p => read(p).toString('base64');
 
 const metaA = json('spectrum-nn/training/model.json');
 const metaB = json('spectrum-nn/training/model_ternary_qat2.json');
+const metaC = json('spectrum-nn/training/model_2bit.json');
 const int8B64 = b64('spectrum-nn/training/model.bin');
 const ternaryB64 = b64('spectrum-nn/training/model_ternary_qat2.bin');
+const twobitB64 = b64('spectrum-nn/training/model_2bit.bin');
 
 const html = `<!doctype html>
 <html lang="cs">
@@ -105,14 +107,15 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
   <div class="badges">
     <span class="badge">int8: 97,22 % na Z80</span>
     <span class="badge">ternární: 90,56 % na Z80</span>
+    <span class="badge">2bit: 88,89 % na Z80</span>
     <span class="badge">180/180 shod s referencí</span>
   </div>
-  <p class="small">Na celé testovací sadě 450 obrázků: 96,89 % (int8) a 91,11 % (ternární). Do kazety se vešlo 180 obrázků.</p>
+  <p class="small">Na celé testovací sadě 450 obrázků: 96,89 % (int8), 91,11 % (ternární) a 88,89 % (2bit export). Do kazety se vešlo 180 obrázků.</p>
 </div></header>
 
 <section><div class="wrap">
-  <h2>Klikněte na číslici. Obě sítě ji poznají ve vašem prohlížeči.</h2>
-  <p>Tohle není video ani předem napsaná odpověď. Při načtení stránky se v JavaScriptu skutečně provedou obě celočíselné inference nad všemi 180 obrázky. Používají stejnou matematiku jako program na Z80: celá čísla, 24bitové akumulátory a na konci výběr nejvyššího skóre. Kliknutím si můžete prohlédnout jednotlivé číslice.</p>
+  <h2>Klikněte na číslici. Všechny tři sítě ji poznají ve vašem prohlížeči.</h2>
+  <p>Tohle není video ani předem napsaná odpověď. Při načtení stránky se v JavaScriptu skutečně provedou všechny tři celočíselné inference nad všemi 180 obrázky. Používají stejnou matematiku jako program na Z80: celá čísla, 16bitové akumulátory a na konci výběr nejvyššího skóre. Kliknutím si můžete prohlédnout jednotlivé číslice.</p>
   <div class="card demo">
     <div>
       <canvas id="grid" width="256" height="192" role="img" aria-label="Mřížka 180 testovacích číslic. Kliknutím vyberete číslici."></canvas>
@@ -124,6 +127,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
       <div class="live">
         <span>int8 právě teď: <b id="live-int8">…</b></span>
         <span>ternární právě teď: <b id="live-ternary">…</b></span>
+        <span>2bit právě teď: <b id="live-twobit">…</b></span>
       </div>
     </div>
     <div>
@@ -132,6 +136,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
         <span>Skutečnost</span><span class="num" id="label">–</span>
         <span>int8</span><span class="num" id="pred-int8">–</span>
         <span>ternární</span><span class="num" id="pred-ternary">–</span>
+        <span>2bit</span><span class="num" id="pred-twobit">–</span>
       </div>
       <p class="small" id="verdict"></p>
     </div>
@@ -141,28 +146,29 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
 
 <section><div class="wrap">
   <h2>Sčítání porazilo násobení</h2>
-  <p>Obě varianty používají stejnou malou síť: 64 vstupů (obrázek 8×8), 16 skrytých neuronů a 10 výstupů. Liší se vahami. Int8 používá hodnoty −127 až 127 a na Z80 si pomáhá posuvnou násobičkou. Ternární varianta má jen váhy −1, 0 a +1, takže vystačí se sčítáním a odčítáním. Právě proto je na stejném procesoru 2,60× rychlejší.</p>
+  <p>Všechny tři varianty používají stejnou malou síť: 64 vstupů (obrázek 8×8), 16 skrytých neuronů a 10 výstupů. Liší se vahami. Int8 používá hodnoty −127 až 127 a na Z80 si pomáhá posuvnou násobičkou. Ternární varianta má jen váhy −1, 0 a +1, takže vystačí se sčítáním a odčítáním. Afinní 2bitová varianta má čtyři úrovně na vrstvu a malý zero-point; v praxi je z velké části nulová a je nejrychlejší. Překvapivě ale není nejpřesnější: víc úrovní samo o sobě nestačí, rozhoduje i trénink a zvolené minimum.</p>
   <table>
-    <thead><tr><th></th><th class="num">int8</th><th class="num">ternární (1,58 bitu)</th></tr></thead>
+    <thead><tr><th></th><th class="num">int8</th><th class="num">ternární (1,58 bitu)</th><th class="num">2bit (afinní)</th></tr></thead>
     <tbody>
-      <tr><td>Přesnost na Z80 (180 obrázků)</td><td class="num">175/180 = 97,22 %</td><td class="num">163/180 = 90,56 %</td></tr>
-      <tr><td>Přesnost na celé sadě (450, Python)</td><td class="num">96,89 %</td><td class="num">91,11 %</td></tr>
-      <tr><td>Shoda Z80 s Python referencí</td><td class="num">180/180</td><td class="num">180/180</td></tr>
-      <tr><td>T-stavů na inferenci</td><td class="num">1 037 904</td><td class="num">398 814</td></tr>
-      <tr><td>Čas na inferenci @ 3,5 MHz</td><td class="num">296,54 ms</td><td class="num">113,95 ms</td></tr>
-      <tr><td>Velikost kódu</td><td class="num">897 B</td><td class="num">833 B</td></tr>
+      <tr><td>Přesnost na Z80 (180 obrázků)</td><td class="num">175/180 = 97,22 %</td><td class="num">163/180 = 90,56 %</td><td class="num">160/180 = 88,89 %</td></tr>
+      <tr><td>Přesnost na celé sadě (450, Python)</td><td class="num">96,89 %</td><td class="num">91,11 %</td><td class="num">88,89 %</td></tr>
+      <tr><td>Shoda Z80 s referencí exportu</td><td class="num">180/180</td><td class="num">180/180</td><td class="num">180/180</td></tr>
+      <tr><td>T-stavů na inferenci</td><td class="num">981 972</td><td class="num">380 054</td><td class="num">280 813</td></tr>
+      <tr><td>Čas na inferenci @ 3,5 MHz</td><td class="num">280,56 ms</td><td class="num">108,59 ms</td><td class="num">80,23 ms</td></tr>
+      <tr><td>Zrychlení proti int8</td><td class="num">1,00×</td><td class="num">2,58×</td><td class="num">3,50×</td></tr>
+      <tr><td>Velikost kódu s vysvětlivkami</td><td class="num">1333 B</td><td class="num">1301 B</td><td class="num">1290 B</td></tr>
     </tbody>
   </table>
-  <p class="small">T-stav je jeden hodinový cyklus procesoru. Čas je dopočtený z přesného počtu cyklů v emulátoru, ne měřený stopkami. Na dnešním CPU trvá stejná celočíselná inference v JavaScriptu asi 1,68 µs.</p>
+  <p class="small">T-stav je jeden hodinový cyklus procesoru. Čas je dopočtený z přesného počtu cyklů v emulátoru, ne měřený stopkami. Na dnešním CPU trvá stejná celočíselná inference v JavaScriptu asi 1,68 µs. Všechny tři programy používají 16bitový akumulátor; starší 24bitové výsledky jsou v podkladech.</p>
 </div></section>
 
 <section><div class="wrap">
   <h2>Co nás překvapilo</h2>
   <div class="grid2">
-    <div class="note"><h3>Osmibitová kvantizace nic nesežrala</h3><p>Převod vah do int8 nezměnil ani jednu predikci na celé testovací sadě. Float i int8 mají 96,89 %. Pro malou síť a celočíselnou aritmetiku to není samozřejmost — pomohlo přesné škálování a 24bitový akumulátor.</p></div>
-    <div class="note"><h3>Nejdřív to vypadalo, že ternární síť je k ničemu</h3><p>Prosté zaokrouhlení vah na −1, 0, +1 srazilo přesnost na 67,56 %. Teprve trénink, který s kvantizací počítá, a poctivé early stopping na validační sadě daly 91,11 % na testu.</p></div>
+    <div class="note"><h3>Osmibitová kvantizace nic nesežrala</h3><p>Převod vah do int8 nezměnil ani jednu predikci na celé testovací sadě. Float i int8 mají 96,89 %. Pro malou síť a celočíselnou aritmetiku to není samozřejmost — pomohlo přesné škálování a dostatečně široký akumulátor.</p></div>
+    <div class="note"><h3>Víc úrovní neznamená automaticky lepší výsledek</h3><p>Prosté zaokrouhlení vah na −1, 0, +1 srazilo přesnost na 67,56 %. QAT s early stoppingem dalo 91,11 %. Afinní 2bitová varianta se čtyřmi úrovněmi ale skončila na 88,89 %: našla jiný, mnohem řidší kompromis. Kvantizační křivka není monotónní.</p></div>
     <div class="note"><h3>Nejvíc bolí osmička a čtyřka</h3><p>Ternární síť ztratila hlavně na podobných tvarech: číslice 8 z 39/43 na 27/43 a 4 z 45/45 na 38/45. Devítka se po early stoppingu skoro srovnala (43/45). Průměrná přesnost sama o sobě tyhle rozdíly schová.</p></div>
-    <div class="note"><h3>Kód je menší než jedna obrazovka</h3><p>Int8 program má 897 bajtů, ternární 833 bajtů. Zbytek kazety tvoří váhy a 180 testovacích obrázků. Celý <code>.tap</code> má 25 323 bajtů a originální ROM ho nahraje jako běžný program.</p></div>
+    <div class="note"><h3>Program si vysvětluje sám</h3><p>Kód s vlastní bitmapovou legendou má 1,3 kB. Po dopočtu 180 obrázků Spectrum ukáže poslední číslici, predikci, skutečnost, model, přesnost a čas. Font 5×7 je součást programu, nepoužívá ROM. Celý <code>.tap</code> má 25 323 bajtů.</p></div>
   </div>
 </div></section>
 
@@ -170,14 +176,14 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
   <h2>Jak se z dnešní sítě stane kazeta pro rok 1982</h2>
   <ol class="steps">
     <li><b>Trénink v Pythonu.</b> Malý vícevrstvý perceptron 64–16–10 se učí na datasetu <a href="https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html">sklearn digits</a>: 1797 obrázků 8×8, hodnoty pixelů 0–16.</li>
-    <li><b>Kvantizace.</b> Int8 používá symetrickou škálu, ternární varianta se učí rovnou s vahami −1, 0, +1. Bias a mezivýsledky zůstávají celočíselné, akumulátor je 24bitový.</li>
-    <li><b>Generátor strojového kódu.</b> Skript z vah vyrobí assembler, binárku a nakonec <code>.tap</code> s BASIC loaderem <code>10 LOAD ""CODE: RANDOMIZE USR 32768</code>. Program nepoužívá ROM rutiny ani přerušení; sám kreslí do bitmapy a atributů Spectra.</li>
-    <li><b>Bitová kontrola.</b> Python referenční inference se porovná se Z80 instrukci po instrukci: 180 predikcí musí sedět beze zbytku. Stejný program pak běží ve druhém, nezávislém emulátoru <a href="https://github.com/alvaromah/zx-generation">zx-generation</a>, který napsal také LLM.</li>
+    <li><b>Kvantizace.</b> Int8 používá symetrickou škálu, ternární varianta se učí rovnou s vahami −1, 0, +1 a 2bitová afinní varianta má čtyři úrovně s zero-pointem. Po změření maxim jsme akumulátor zúžili z 24 na 16 bitů; inference je o 4,7–5,4 % rychlejší.</li>
+    <li><b>Generátor strojového kódu.</b> Skript z vah vyrobí assembler, binárku a nakonec <code>.tap</code> s BASIC loaderem <code>10 LOAD ""CODE: RANDOMIZE USR 32768</code>. Program nepoužívá ROM rutiny ani přerušení; sám kreslí do bitmapy a atributů Spectra. Na závěr přidá vlastní vysvětlivky: co je na obrazovce, jaký model běžel, přesnost, čas a odkaz.</li>
+    <li><b>Bitová kontrola.</b> Referenční inference se počítá přímo z exportovaného modelu a porovná se Z80 instrukci po instrukci: 180 predikcí musí sedět beze zbytku. Stejný program pak běží ve druhém, nezávislém emulátoru <a href="https://github.com/alvaromah/zx-generation">zx-generation</a>, který napsal také LLM.</li>
     <li><b>Zkouška s originální ROM.</b> V emulátoru se nasimuluje <code>LOAD ""</code> a Enter, ROM nahraje BASIC loader i CODE blok z virtuální kazety a program se sám spustí. Loader jsme navíc bajtově porovnali s <a href="https://github.com/lexbailey/bas2tap">bas2tap 2.6</a>.</li>
   </ol>
   <figure>
     <img src="podklady/screen.png" alt="Obrazovka ZX Spectra s poslední testovací číslicí, predikcí a správnou číslicí">
-    <figcaption>Skutečná obrazovka z nezávislého emulátoru: vlevo poslední testovací číslice zvětšená na 64×64 pixelů, vpravo predikce sítě a správná hodnota. Barva atributů odpovídá predikci.</figcaption>
+    <figcaption>Skutečná obrazovka z nezávislého emulátoru: poslední testovací číslice, predikce, správná hodnota a vysvětlivky vykreslené přímo programem na Spectru.</figcaption>
   </figure>
 </div></section>
 
@@ -205,7 +211,8 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
       <li>Jde o jednu malou architekturu a jeden dataset. Z výsledků neplyne, že ternární sítě fungují obecně — jen že tady po Quantization-Aware Trainingu zůstaly použitelné.</li>
       <li>Na fyzickém Spectru jsme to neměřili. Časy jsou z emulátorů a dopočtené z T-stavů; kazeta běžela ve virtuálním magnetofonu, ne v kazeťáku.</li>
       <li>První generátor Z80 inference byl chybný a musel se zahodit. První TAP loader měl špatný token a number formát. Naivní ternarizace bez QAT dopadla špatně (67,56 %).</li>
-      <li>Prohlížečová ukázka počítá stejnou celočíselnou síť v JavaScriptu, nikoli emulaci Z80. Emulované běhy jsou v podkladech.</li>
+      <li>U 2bitového modelu hlásí trénink 89,33 %, ale exportovaný <code>model_2bit.bin</code> dává při nezávislém přepočtu 88,89 % — rozdíl jsou 2 obrázky ze 450. Pro Z80 i web používáme exportovaný artefakt a referenci z něj; příčinu rozdílu jsme nedohledali.</li>
+      <li>16bitový akumulátor je bezpečný pro naměřená maxima těchto modelů, není to obecná záruka pro jiné sítě. Prohlížečová ukázka počítá celočíselnou síť v JavaScriptu, nikoli emulaci Z80. Emulované běhy jsou v podkladech.</li>
     </ul>
   </div>
 </div></section>
@@ -224,17 +231,22 @@ footer{border-top:1px solid var(--line);margin-top:30px;padding:24px 0 44px;colo
     <a href="podklady/RESULTS_SUMMARY.md">Souhrn výsledků</a>
     <a href="podklady/RESULTS.md">int8 výsledky</a>
     <a href="podklady/RESULTS_TERNARY.md">ternární výsledky</a>
+    <a href="podklady/RESULTS_FAST.md">16bitové a 2bitové výsledky</a>
     <a href="podklady/verify-rom-RESULTS.md">ověření v emulátoru</a>
     <a href="podklady/screen.png">obrazovka int8</a>
     <a href="podklady/screen_ternary.png">obrazovka ternární</a>
+    <a href="podklady/screen_twobit.png">obrazovka 2bit</a>
     <a href="podklady/nn.tap">nn.tap (int8)</a>
     <a href="podklady/nn_ternary.tap">nn_ternary.tap</a>
+    <a href="podklady/nn_2bit.tap">nn_2bit.tap</a>
     <a href="podklady/gen-fixed.mjs">generátor int8</a>
     <a href="podklady/gen-ternary.mjs">generátor ternární</a>
+    <a href="podklady/gen-fast.mjs">generátor 16bit + text</a>
     <a href="podklady/tap.mjs">TAP balíček</a>
     <a href="podklady/inference-core.js">jádro webové ukázky</a>
     <a href="podklady/reference.json">reference int8</a>
     <a href="podklady/reference_ternary_qat2.json">reference ternární</a>
+    <a href="podklady/reference_2bit_bin.json">reference 2bit</a>
   </div>
 </div></section>
 
@@ -249,15 +261,20 @@ ${core}
 (function(){
   var INT8_B64 = "${int8B64}";
   var TERNARY_B64 = "${ternaryB64}";
+  var TWOBIT_B64 = "${twobitB64}";
   var META_A = ${JSON.stringify(metaA)};
   var META_B = ${JSON.stringify(metaB)};
+  var META_C = ${JSON.stringify(metaC)};
   function b64ToBytes(s){ var bin=atob(s); var arr=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i); return arr; }
   var modelA = NNCore.parseModel(b64ToBytes(INT8_B64), META_A);
   var modelB = NNCore.parseModel(b64ToBytes(TERNARY_B64), META_B);
+  var modelC = NNCore.parseModel(b64ToBytes(TWOBIT_B64), META_C);
   var evalA = NNCore.evaluate(modelA);
   var evalB = NNCore.evaluate(modelB);
+  var evalC = NNCore.evaluate(modelC);
   document.getElementById('live-int8').textContent = evalA.correct + '/' + evalA.total;
   document.getElementById('live-ternary').textContent = evalB.correct + '/' + evalB.total;
+  document.getElementById('live-twobit').textContent = evalC.correct + '/' + evalC.total;
 
   var grid = document.getElementById('grid');
   var ctx = grid.getContext('2d');
@@ -298,13 +315,15 @@ ${core}
     var item = modelA.images[selected];
     var pa = NNCore.predict(modelA, item.x).pred;
     var pb = NNCore.predict(modelB, item.x).pred;
+    var pc = NNCore.predict(modelC, item.x).pred;
     document.getElementById('label').textContent = item.label;
     setPred('pred-int8', pa, item.label);
     setPred('pred-ternary', pb, item.label);
+    setPred('pred-twobit', pc, item.label);
+    var good = [pa === item.label, pb === item.label, pc === item.label].filter(Boolean).length;
     document.getElementById('verdict').textContent = 'Obrázek č. ' + (selected+1) + ' ze 180. ' +
-      (pa === item.label && pb === item.label ? 'Obě sítě ho poznaly správně.' :
-       pa === item.label ? 'Int8 ho poznala, ternární ne.' :
-       pb === item.label ? 'Ternární ho poznala, int8 ne.' : 'Obě sítě se spletly.');
+      (good === 3 ? 'Všechny tři sítě ho poznaly správně.' :
+       good === 0 ? 'Všechny tři sítě se spletly.' : 'Správně poznalo ' + good + ' ze 3 sítí.');
     drawGrid(); drawPreview();
   }
   grid.addEventListener('click', function(ev){
@@ -334,17 +353,22 @@ const copies = [
   ['spectrum-nn/z80/RESULTS_SUMMARY.md', 'RESULTS_SUMMARY.md'],
   ['spectrum-nn/z80/RESULTS.md', 'RESULTS.md'],
   ['spectrum-nn/z80/RESULTS_TERNARY.md', 'RESULTS_TERNARY.md'],
+  ['spectrum-nn/z80/RESULTS_FAST.md', 'RESULTS_FAST.md'],
   ['spectrum-nn/verify-rom/RESULTS.md', 'verify-rom-RESULTS.md'],
-  ['spectrum-nn/verify-rom/screen.png', 'screen.png'],
-  ['spectrum-nn/verify-rom/screen_ternary.png', 'screen_ternary.png'],
-  ['spectrum-nn/z80/nn.tap', 'nn.tap'],
-  ['spectrum-nn/z80/nn_ternary.tap', 'nn_ternary.tap'],
+  ['spectrum-nn/verify-rom/screen-fast-int8.png', 'screen.png'],
+  ['spectrum-nn/verify-rom/screen-fast-ternary.png', 'screen_ternary.png'],
+  ['spectrum-nn/verify-rom/screen-fast-twobit.png', 'screen_twobit.png'],
+  ['spectrum-nn/z80/fast-int8.tap', 'nn.tap'],
+  ['spectrum-nn/z80/fast-ternary.tap', 'nn_ternary.tap'],
+  ['spectrum-nn/z80/fast-twobit.tap', 'nn_2bit.tap'],
   ['spectrum-nn/z80/gen-fixed.mjs', 'gen-fixed.mjs'],
   ['spectrum-nn/z80/gen-ternary.mjs', 'gen-ternary.mjs'],
+  ['spectrum-nn/z80/gen-fast.mjs', 'gen-fast.mjs'],
   ['spectrum-nn/z80/tap.mjs', 'tap.mjs'],
   ['spectrum-nn/web/inference-core.js', 'inference-core.js'],
   ['spectrum-nn/training/reference.json', 'reference.json'],
   ['spectrum-nn/training/reference_ternary_qat2.json', 'reference_ternary_qat2.json'],
+  ['spectrum-nn/training/reference_2bit_bin.json', 'reference_2bit_bin.json'],
 ];
 for (const [from, to] of copies) fs.copyFileSync(path.join(root, from), path.join(podklady, to));
 console.log(`docs/index.html hotovo (${(html.length / 1024).toFixed(1)} kB), ${copies.length} podkladů zkopírováno.`);

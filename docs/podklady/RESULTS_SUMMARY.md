@@ -1,5 +1,8 @@
 # Výsledky: int8 vs ternární inference na Z80
 
+> **Novější výsledky:** 16bitový akumulátor, 2bitová varianta a vysvětlivky na obrazovce jsou v `RESULTS_FAST.md`. Tato stránka zachovává původní 24bitové srovnání.
+
+
 | Metrika | int8 | ternární QAT (1,58 bitu) |
 |---|---|---|
 | Přesnost na celé testovací sadě (450, Python) | 96,89 % | 91,11 % |

@@ -1,0 +1,16 @@
+{
+  "mode": "ternary",
+  "correct": 163,
+  "total": 180,
+  "accuracy": 0.9055555555555556,
+  "referenceMatch": 180,
+  "avgTStates": 380054,
+  "minT": 379781,
+  "maxT": 380552,
+  "ms": 108.5867507936508,
+  "codeBytes": 1301,
+  "imageBytes": 25250,
+  "bitmapOk": true,
+  "tapOk": true,
+  "status": "PASS"
+}

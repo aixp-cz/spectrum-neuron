@@ -6,14 +6,14 @@ Druhé dějství: tatáž síť s ternárními vahami ve stylu BitNet b1.58 (1,5
 
 ## Hlavní výsledky
 
-| | int8 | ternární QAT |
-|---|---|---|
-| Přesnost na Z80 (180 obrázků) | 97,22 % | 90,56 % |
-| Shoda s Python referencí | 180/180 | 180/180 |
-| Čas inference @ 3,5 MHz | 296,54 ms | 113,95 ms |
-| T-stavů na inferenci | 1 037 904 | 398 814 |
+| | int8 16bit | ternární 16bit | 2bit 16bit |
+|---|---|---|---|
+| Přesnost na Z80 (180 obrázků) | 97,22 % | 90,56 % | 88,89 % |
+| Shoda s referencí exportu | 180/180 | 180/180 | 180/180 |
+| Čas inference @ 3,5 MHz | 280,56 ms | 108,59 ms | 80,23 ms |
+| T-stavů na inferenci | 981 972 | 380 054 | 280 813 |
 
-Podrobnosti: `z80/RESULTS_SUMMARY.md`, `z80/RESULTS.md`, `z80/RESULTS_TERNARY.md`, nezávislé ověření `verify-rom/RESULTS.md`.
+Podrobnosti: `z80/RESULTS_FAST.md`, `z80/RESULTS_SUMMARY.md`, starší 24bitové výsledky `z80/RESULTS.md` a `z80/RESULTS_TERNARY.md`, nezávislé ověření `verify-rom/RESULTS.md`. Programy v `.tap` mají na obrazovce vlastní vysvětlivky.
 
 ## Struktura
 
@@ -42,11 +42,20 @@ node gen-fixed.mjs
 node run-test.mjs
 node gen-ternary.mjs
 node run-test-ternary.mjs
+node gen-fast.mjs int8
+node run-fast-test.mjs int8
+node gen-fast.mjs ternary
+node run-fast-test.mjs ternary
+node gen-fast.mjs twobit
+node run-fast-test.mjs twobit
 
 cd ../verify-rom
 npm install
 node verify-nn.mjs
 node verify-nn-ternary.mjs
+node verify-fast.mjs int8
+node verify-fast.mjs ternary
+node verify-fast.mjs twobit
 node verify-tape.mjs
 ```
 

@@ -60,6 +60,16 @@ Hotovo před limitem. Finální stav:
 
 Co bych dělal dál, je v REPORT.md. Nejvíc mě láká 2bitová varianta a 16bitový akumulátor pro zrychlení.
 
+## Další hodina: 16bitový akumulátor, 2bitová varianta a vysvětlivky (20:05)
+
+Uživatel dal další hodinu a požádal o vysvětlivky v .tap. Přidal jsem do programu vlastní 5×7 font a textovou rutinu: po dopočtu 180 obrázků Spectrum ukáže poslední číslici, predikci, skutečnost, model, přesnost, čas a odkaz. Font není z ROM.
+
+**16bitový akumulátor:** maxima se vejdou (int8 max 12 457, ternární 319), takže jsem zúžil acc/best/diff na 2 bajty. Int8: 1 037 904 → 981 972 T (280,56 ms, −5,4 %). Ternární: 398 814 → 380 054 T (108,59 ms, −4,7 %). Zrychlení je reálné, ale modestní.
+
+**2bitová varianta:** afinní 2bit QAT (4 úrovně, zero-point, early stopping). Trénink hlásí 89,33 %, exportovaný model po nezávislém přepočtu 88,89 %; pro Z80 používám referenci z exportu. Z80: 160/180, 280 813 T = 80,23 ms, shoda 180/180. Je to rychlejší než ternární, ale méně přesné — kvantizační křivka není monotónní. Vysoká sparsita ~73 %.
+
+**Drobnosti:** 2bitová rutina small_mul s podmíněným RET se v zx-generation zasekávala; po přepsání na smyčku DJNZ běží v obou emulátorech. Všechny tři rychlé TAPy prošly nahráním přes originální ROM a mají vysvětlivky.
+
 ## Popularizace na vyžádání (18:50)
 
 Uživatel dodatečně zavolal `/popularizuj`. Vznikla `docs/index.html`: samostatná stránka s živou ukázkou (obě sítě se v prohlížeči skutečně přepočítají nad 180 číslicemi), výsledky, vysvětlujícími boxy, povinnou sekcí „Co nevíme“ a podklady v `docs/podklady/`.

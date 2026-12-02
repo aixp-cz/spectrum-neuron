@@ -1,0 +1,16 @@
+{
+  "mode": "twobit",
+  "correct": 160,
+  "total": 180,
+  "accuracy": 0.8888888888888888,
+  "referenceMatch": 180,
+  "avgTStates": 280813,
+  "minT": 280490,
+  "maxT": 281350,
+  "ms": 80.23216666666666,
+  "codeBytes": 1290,
+  "imageBytes": 25250,
+  "bitmapOk": true,
+  "tapOk": true,
+  "status": "PASS"
+}

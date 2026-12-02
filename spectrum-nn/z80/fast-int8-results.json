@@ -1,0 +1,16 @@
+{
+  "mode": "int8",
+  "correct": 175,
+  "total": 180,
+  "accuracy": 0.9722222222222222,
+  "referenceMatch": 180,
+  "avgTStates": 981972,
+  "minT": 977064,
+  "maxT": 987282,
+  "ms": 280.5635174603174,
+  "codeBytes": 1333,
+  "imageBytes": 25250,
+  "bitmapOk": true,
+  "tapOk": true,
+  "status": "PASS"
+}
